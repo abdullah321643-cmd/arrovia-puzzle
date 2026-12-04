@@ -1,0 +1,51 @@
+
+name: Build Arrovia Puzzle AAB
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract Android project
+        run: |
+          unzip -q "arrovia-android-converter (2).zip" -d extracted
+
+      - name: Build APK and AAB
+        run: |
+          SCRIPT=$(find extracted -name build-android.sh -print -quit)
+          if [ -z "$SCRIPT" ]; then
+            echo "Build script not found"
+            exit 1
+          fi
+          cd "$(dirname "$SCRIPT")"
+          bash ./build-android.sh
+
+      - name: Upload Build Files
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Arrovia-Puzzle-Build
+          path: |
+            extracted/**/built-files/*.aab
+            extracted/**/built-files/*.apk
+          if-no-files-found: warn
