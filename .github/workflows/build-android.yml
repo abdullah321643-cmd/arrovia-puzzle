@@ -17,35 +17,68 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
       - name: Extract Android project
         run: |
-          unzip -q "arrovia-android-converter (2).zip" -d extracted
+          set -e
+          ZIP_FILE="arrovia-android-converter (2).zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Project ZIP not found!"
+            exit 1
+          fi
+
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
+
+          echo "ZIP extracted successfully."
+          find extracted -maxdepth 4 -type f | head -100
 
       - name: Build APK and AAB
         run: |
-          SCRIPT=$(find extracted -name build-android.sh -print -quit)
+          set -e
+
+          SCRIPT=$(find extracted -type f \
+            -name "build-android.sh" -print -quit)
+
           if [ -z "$SCRIPT" ]; then
-            echo "Build script not found"
+            echo "ERROR: build-android.sh not found!"
             exit 1
           fi
-          cd "$(dirname "$SCRIPT")"
+
+          PROJECT_DIR=$(dirname "$SCRIPT")
+          cd "$PROJECT_DIR"
+
+          chmod +x build-android.sh
           bash ./build-android.sh
 
-      - name: Upload Build Files
+          echo "Build script finished."
+
+      - name: Find Build Files
+        if: always()
+        run: |
+          echo "Searching for APK and AAB..."
+          find extracted -type f \( \
+            -name "*.apk" -o -name "*.aab" \
+          \) -print
+
+      - name: Upload APK and AAB
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Arrovia-Puzzle-Build
           path: |
-            extracted/**/built-files/*.aab
-            extracted/**/built-files/*.apk
+            extracted/**/*.apk
+            extracted/**/*.aab
           if-no-files-found: warn
